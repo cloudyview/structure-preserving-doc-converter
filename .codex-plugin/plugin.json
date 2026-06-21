@@ -1,0 +1,37 @@
+{
+  "name": "structure-preserving-doc-converter",
+  "version": "0.1.0",
+  "description": "Convert EPUB, PDF, TXT, Markdown, and HTML source collections into structured Markdown with table-of-contents and source metadata.",
+  "author": {
+    "name": "cloudyview",
+    "url": "https://github.com/cloudyview"
+  },
+  "homepage": "https://github.com/cloudyview/structure-preserving-doc-converter",
+  "repository": "https://github.com/cloudyview/structure-preserving-doc-converter",
+  "license": "MIT",
+  "keywords": [
+    "documents",
+    "markdown",
+    "epub",
+    "pdf",
+    "text-extraction",
+    "toc"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Structure-Preserving Doc Converter",
+    "shortDescription": "Turn source documents into structured, source-traceable Markdown.",
+    "longDescription": "Convert EPUB, PDF, TXT, Markdown, and HTML collections into Markdown books, chapter chunks, toc.json files, and a run manifest while preserving source file, page, spine, and heading metadata.",
+    "developerName": "cloudyview",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Convert this document folder into structured Markdown.",
+      "Extract PDF and EPUB chapters with source metadata.",
+      "Build a manifest and toc.json for these books."
+    ]
+  }
+}
