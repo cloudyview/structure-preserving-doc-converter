@@ -90,5 +90,5 @@ python scripts/convert_documents.py ./source-books --formats epub,pdf --output .
 - Report files listed under `errors`.
 - Report quality flags that affect downstream use, especially
   `possible_scanned_pdf`, `no_pdf_outline`, `heading_inferred`, and
-  `empty_text`.
+  `book_id_disambiguated`, `encoding_repaired`, and `empty_text`.
 - Keep originals untouched. Write all generated artifacts to the output folder.

@@ -96,7 +96,7 @@ def decode_bytes(data: bytes) -> tuple[str, str]:
     candidates = []
     if declared:
         candidates.append(declared.group(1))
-    candidates.extend(["utf-8-sig", "utf-8", "gb18030", "big5", "latin-1"])
+    candidates.extend(["utf-8-sig", "utf-8", "gb18030", "big5"])
     seen: set[str] = set()
     for encoding in candidates:
         normalized = encoding.lower()
@@ -109,7 +109,23 @@ def decode_bytes(data: bytes) -> tuple[str, str]:
             continue
         except LookupError:
             continue
-    return data.decode("utf-8", errors="replace"), "utf-8-replace"
+
+    repaired_candidates: list[tuple[str, str]] = []
+    for encoding in ["gb18030", "big5", "utf-8"]:
+        try:
+            repaired_candidates.append((data.decode(encoding, errors="replace"), f"{encoding}-replace"))
+        except LookupError:
+            continue
+    repaired_candidates.append((data.decode("latin-1"), "latin-1"))
+    return max(repaired_candidates, key=lambda item: text_decode_score(item[0]))
+
+
+def text_decode_score(value: str) -> int:
+    cjk = sum(1 for char in value if "\u3400" <= char <= "\u9fff")
+    replacement = value.count("\ufffd")
+    mojibake = sum(1 for char in value if char in "ÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîï")
+    controls = sum(1 for char in value if ord(char) < 32 and char not in "\n\r\t")
+    return (cjk * 6) - (replacement * 5) - (mojibake * 2) - (controls * 20)
 
 
 def file_hash(path: Path) -> str:
@@ -118,6 +134,10 @@ def file_hash(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()[:12]
+
+
+def source_path_hash(path: Path) -> str:
+    return hashlib.sha1(str(path.resolve()).encode("utf-8")).hexdigest()[:8]
 
 
 def slugify(value: str, fallback: str = "item") -> str:
@@ -153,6 +173,38 @@ def first_heading(markdown: str) -> tuple[str, int] | None:
         if match:
             return match.group(2).strip(), len(match.group(1))
     return None
+
+
+def title_is_usable(value: Any) -> bool:
+    if value is None:
+        return False
+    text = compact_inline(str(value))
+    if not text or text.casefold() in {"untitled", "none", "null"}:
+        return False
+    controls = sum(1 for char in text if ord(char) < 32)
+    private_use = sum(1 for char in text if "\ue000" <= char <= "\uf8ff")
+    replacement = text.count("\ufffd")
+    suspicious = sum(
+        1
+        for char in text
+        if not (
+            char.isalnum()
+            or char.isspace()
+            or char in ".,;:!?()[]{}'\"-/\\&+_#·•—–《》【】（）"
+            or "\u3400" <= char <= "\u9fff"
+        )
+    )
+    return controls == 0 and private_use == 0 and replacement == 0 and suspicious / max(len(text), 1) <= 0.18
+
+
+def choose_title(*candidates: Any) -> str:
+    for candidate in candidates:
+        if title_is_usable(candidate):
+            return compact_inline(str(candidate))
+    for candidate in candidates:
+        if candidate is not None and compact_inline(str(candidate)):
+            return compact_inline(str(candidate))
+    return "Untitled"
 
 
 def markdown_heading_markers(markdown: str) -> list[dict[str, Any]]:
@@ -638,7 +690,7 @@ def extract_epub(path: Path, include_raw: bool) -> Book:
             if include_raw:
                 raw_entries.append({"href": full_href, "text": text})
 
-    title = metadata.get("title") or (sections[0].title if sections else path.stem)
+    title = choose_title(metadata.get("title"), sections[0].title if sections else None, path.stem)
     if not sections:
         quality_flags.append("empty_text")
 
@@ -819,7 +871,7 @@ def extract_pdf(path: Path, _include_raw: bool) -> Book:
     if nonspace_chars == 0:
         quality_flags.append("empty_text")
 
-    title = metadata.get("Title") or (sections[0].title if sections else path.stem)
+    title = choose_title(metadata.get("Title"), path.stem, sections[0].title if sections else None)
     stats = {
         "pages": len(page_texts),
         "sections": len(sections),
@@ -914,6 +966,8 @@ def extract_textlike(path: Path, include_raw: bool) -> Book:
     source_format = path.suffix.lower().lstrip(".")
     metadata: dict[str, Any] = {"encoding": encoding}
     quality_flags: list[str] = []
+    if "replace" in encoding:
+        quality_flags.append("encoding_repaired")
 
     if path.suffix.lower() in HTML_EXTENSIONS:
         markdown = html_to_markdown(text)
@@ -927,7 +981,8 @@ def extract_textlike(path: Path, include_raw: bool) -> Book:
         quality_flags.append("empty_text")
     if not toc:
         quality_flags.append("no_explicit_headings")
-    title = first_heading(markdown)[0] if first_heading(markdown) else path.stem
+    heading = first_heading(markdown)
+    title = choose_title(heading[0] if heading else None, path.stem)
     stats = {
         "sections": len(sections),
         "characters": sum(len(section.text) for section in sections),
@@ -1075,6 +1130,26 @@ def convert_one(path: Path, include_raw: bool) -> Book:
     raise ValueError(f"Unsupported extension: {suffix}")
 
 
+def ensure_unique_book_id(book: Book, used_ids: set[str]) -> None:
+    if book.book_id not in used_ids:
+        used_ids.add(book.book_id)
+        return
+
+    original_book_id = book.book_id
+    suffix = source_path_hash(Path(book.source_file))
+    candidate = f"{original_book_id}-{suffix}"
+    counter = 2
+    while candidate in used_ids:
+        candidate = f"{original_book_id}-{suffix}-{counter}"
+        counter += 1
+
+    book.book_id = candidate
+    used_ids.add(candidate)
+    book.metadata["original_book_id"] = original_book_id
+    if "book_id_disambiguated" not in book.quality_flags:
+        book.quality_flags.append("book_id_disambiguated")
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Convert EPUB, PDF, TXT, Markdown, and HTML into structured Markdown with provenance metadata."
@@ -1122,11 +1197,13 @@ def main(argv: list[str] | None = None) -> int:
         "errors": [],
     }
 
+    used_book_ids: set[str] = set()
     for path in inputs:
         if not args.quiet:
             print(f"Converting {path}")
         try:
             book = convert_one(path, include_raw=not args.no_raw)
+            ensure_unique_book_id(book, used_book_ids)
             summary = write_book(book, output_dir, overwrite=args.overwrite)
             manifest["books"].append(summary)
         except Exception as exc:

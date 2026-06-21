@@ -154,6 +154,10 @@ The converter may report flags such as:
 - `no_epub_toc`: no EPUB navigation/NCX table of contents was found.
 - `epub_toc_partially_unmatched`: some EPUB TOC entries could not be matched to
   headings during anchor-level splitting.
+- `book_id_disambiguated`: another source produced the same initial `book_id`,
+  so a source-path hash was appended to avoid overwriting outputs.
+- `encoding_repaired`: strict decoding failed and the converter used a
+  replacement-tolerant text decode to salvage content.
 - `empty_text`: the source produced no usable text.
 
 Treat these as review signals before using the corpus downstream.
@@ -231,4 +235,3 @@ python -m pip install pypdf pdfplumber
 ## License
 
 MIT
-

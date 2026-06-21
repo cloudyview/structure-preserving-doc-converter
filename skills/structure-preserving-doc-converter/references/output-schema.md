@@ -37,7 +37,8 @@ Fields:
 
 Fields:
 
-- `book_id`: stable content-derived identifier.
+- `book_id`: stable content-derived identifier; duplicate source outputs may
+  append a source-path hash to avoid directory collisions.
 - `title`: best available title from metadata, headings, or filename.
 - `source_file`: absolute source path.
 - `source_format`: `epub`, `pdf`, `txt`, `md`, `markdown`, `html`, or `htm`.
@@ -55,4 +56,3 @@ values are serialized as JSON strings to avoid requiring a YAML dependency.
 Each section includes an HTML comment with the source reference. Downstream
 pipelines can use the JSON files for exact metadata and the Markdown files for
 human review or LLM processing.
-

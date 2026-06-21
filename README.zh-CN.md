@@ -94,6 +94,8 @@ python -m pip install pypdf pdfplumber
 - `heading_inferred`：章节是从正文标题样式推断出来的。
 - `no_epub_toc`：EPUB 没有可用目录。
 - `epub_toc_partially_unmatched`：部分 EPUB 目录条目没有匹配到正文标题。
+- `book_id_disambiguated`：另一个源文件生成了相同的初始 `book_id`，已追加源路径哈希以避免覆盖输出。
+- `encoding_repaired`：严格解码失败，转换器使用容错解码尽量恢复文本。
 - `empty_text`：没有抽取到有效文本。
 
 ## 格式建议
