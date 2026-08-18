@@ -1,4 +1,0 @@
-interface:
-  display_name: "Structure-Preserving Doc Converter"
-  short_description: "Convert EPUB, PDF, and text into source-traceable Markdown."
-  default_prompt: "Convert these EPUB/PDF files into structured Markdown with source metadata."

@@ -1,7 +1,12 @@
+
+# AutoSync 收口批次自动追加
+node_modules/
+.venv/
+venv/
 __pycache__/
-*.pyc
-.pytest_cache/
-converted*/
+.DS_Store
 dist/
 build/
-
+.next/
+.nuxt/
+*.log
